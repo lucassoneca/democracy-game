@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Despacha, Brasília! — Jogo Educativo 3D dos Três Poderes</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Three.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- Container do Canvas 3D (WebGL) -->
+  <div id="game-canvas-container"></div>
+
+  <!-- Marcadores Flutuantes 3D projetados sobre os Prédios e NPCs -->
+  <div id="world-labels-container"></div>
+
+  <!-- Popups Flutuantes de Pontos e Turbo (+100 pts, Etapa Concluída, Turbo!) -->
+  <div id="floating-popups-container"></div>
+
+  <!-- =====================================================================
+       HUD SUPERIOR (PONTUAÇÃO, CRONÔMETRO, EQUILÍBRIO DEMOCRÁTICO E AÇÕES)
+       ===================================================================== -->
+  <header id="top-hud">
+    <div class="hud-group">
+      <!-- Pontuação de Cidadania -->
+      <div class="hud-pill">
+        <span class="hud-pill-icon">⭐</span>
+        <div>
+          <div class="hud-pill-label">Pontos de Cidadania</div>
+          <div class="hud-pill-value">
+            <span id="hud-score">0</span>
+            <span id="hud-streak" class="streak-badge" style="display: none;">🔥 x2</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cronômetro -->
+      <div class="hud-pill">
+        <span class="hud-pill-icon">⏱️</span>
+        <div>
+          <div class="hud-pill-label">Expediente</div>
+          <div class="hud-pill-value" id="hud-timer">03:00</div>
+        </div>
+      </div>
+
+      <!-- Nível de Equilíbrio Democrático -->
+      <div class="hud-pill balance-container">
+        <span class="hud-pill-icon">⚖️</span>
+        <div style="width: 100%;">
+          <div class="balance-header">
+            <span class="hud-pill-label">Equilíbrio Democrático</span>
+            <span id="hud-balance-text" style="font-size: 0.78rem; font-weight: 800; color: #fff;">85%</span>
+          </div>
+          <div class="balance-bar-bg">
+            <div id="hud-balance-fill" class="balance-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Indicador de Turbo Cidadão (Café Expresso / Água de Coco) -->
+      <div id="hud-boost-pill" class="hud-pill boost-pill" style="display: none;">
+        <span class="hud-pill-icon">⚡</span>
+        <div>
+          <div class="hud-pill-label">Turbo Cidadão!</div>
+          <div class="hud-pill-value" id="hud-boost-timer">6.0s</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Botões Rápidos (Guia dos Cargos, Câmera e Som) -->
+    <div class="hud-group">
+      <button id="btn-hud-guide" class="hud-btn" title="Abrir Guia Rápido dos Cargos (Tecla G)">
+        📚 Guia dos Cargos <span class="key-hint">G</span>
+      </button>
+      <button id="btn-hud-camera" class="hud-btn" title="Alternar Ângulo de Câmera (Tecla C)">
+        🎥 Câmera <span class="key-hint">C</span>
+      </button>
+      <button id="btn-hud-sound" class="hud-btn" title="Ativar/Desativar Som e Música (Tecla M)">
+        🔊 Som
+      </button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       FILA DE COMANDAS PENDURADAS ESTILO "OVERCOOKED!" (TOPO ESQUERDO)
+       ===================================================================== -->
+  <aside id="orders-queue-bar" class="orders-queue-bar">
+    <!-- Tickets gerados dinamicamente por game.js (Teclas 1, 2, 3 ou clique) -->
+  </aside>
+
+  <!-- =====================================================================
+       BANNER DE FEEDBACK EDUCATIVO EM TEMPO REAL (NÃO-BLOQUEANTE!)
+       ===================================================================== -->
+  <div id="live-feedback-toast" class="live-feedback-toast hidden">
+    <div class="live-toast-header">
+      <div class="live-toast-npc">
+        <span id="live-toast-avatar" class="live-toast-avatar">🏛️</span>
+        <div>
+          <span id="live-toast-stamp" class="stamp-badge stamp-ok">CARIMBADO ✅</span>
+          <div id="live-toast-npc-name" class="live-toast-npc-name">Deputado Federal</div>
+        </div>
+      </div>
+      <button id="btn-close-toast" class="btn-toast-close" title="Fechar aviso">✕</button>
+    </div>
+    <div id="live-toast-message" class="live-toast-message">
+      Explicação educativa...
+    </div>
+    <div id="live-toast-rewards" class="live-toast-rewards"></div>
+    <div class="live-toast-timer-bg">
+      <div id="live-toast-timer-fill" class="live-toast-timer-fill"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       HUD INFERIOR (COMANDA ATUAL NAS MÃOS DO JOGADOR)
+       ===================================================================== -->
+  <section id="bottom-hud">
+    <div id="demand-card" class="demand-card empty-state">
+      <!-- Estado sem demanda nas mãos -->
+      <div id="demand-empty-view">
+        <div class="demand-title">🕊️ Pegue uma Comanda no Pombal, com um Cidadão (!) ou nas Teclas [1] [2] [3]!</div>
+        <p class="demand-desc">
+          Passe pelo <strong>Pombal de Niemeyer</strong>, aborde um <strong>Cidadão na praça</strong> ou clique em qualquer <strong>Comanda do Topo Esquerdo</strong> para carregar o processo!
+        </p>
+      </div>
+
+      <!-- Estado carregando uma comanda -->
+      <div id="demand-active-view" style="display: none;">
+        <div class="demand-header">
+          <div class="demand-protocol">
+            <span id="demand-protocol-num" class="badge-protocol">COMANDA #01</span>
+            <span id="demand-category" class="badge-category">Legislação Federal</span>
+            <div id="demand-steps-pills" class="demand-steps-pills"></div>
+          </div>
+          <div class="demand-actions">
+            <button id="btn-demand-hint" class="btn-small" title="Ver Dica Constitucional (Tecla H)">
+              💡 Dica Cidadã (H)
+            </button>
+          </div>
+        </div>
+        <div id="demand-title" class="demand-title">Título da Demanda</div>
+        <p id="demand-desc" class="demand-desc">Descrição curta da demanda...</p>
+        <div id="demand-hint-box" class="demand-hint-box"></div>
+      </div>
+
+      <div class="demand-footer">
+        <span class="controls-tip">
+          🎮 <strong>WASD/Clique</strong> mover • <strong>Shift</strong> Dash • <strong>Espaço/E</strong> despachar • <strong>1, 2, 3</strong> trocar comanda • ☕ Quiosques dão Turbo!
+        </span>
+        <button id="btn-demand-interact" class="btn-interact-primary" style="display: none;">
+          🕊️ Pegar Comanda [Espaço / E]
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       MODAL 1: TELA INICIAL ("DESPACHA, BRASÍLIA!")
+       ===================================================================== -->
+  <div id="start-modal" class="modal-overlay">
+    <div class="glass-modal">
+      <div class="hero-badge">🇧🇷 JOGO EDUCATIVO 3D • ESTILO OVERCOOKED NA PRAÇA DOS TRÊS PODERES</div>
+      <h1 class="hero-title">Despacha, Brasília!</h1>
+      <p class="hero-subtitle">
+        Gerencie a fila de comandas da população! Pegue pedidos no <strong>Pombal</strong>, com os <strong>Cidadãos na Praça (!)</strong> ou nas teclas <strong>1, 2 e 3</strong>, cumpra as etapas de tramitação constitucional e tome um <strong>Café Expresso / Água de Coco</strong> para ganhar Turbo!
+      </p>
+
+      <div class="map-legend-grid">
+        <div class="legend-item">
+          <span class="legend-icon">🎖️</span>
+          <div class="legend-text">
+            <strong>Palácio do Planalto (Norte/Esq.)</strong>
+            <span>Presidente e Ministros: sancionam leis, indicam ao STF e executam obras federais.</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-icon">🏛️</span>
+          <div class="legend-text">
+            <strong>Câmara dos Deputados (Leste/Dir.)</strong>
+            <span>Deputado Federal: inicia leis populares, vota orçamento e fiscaliza o Executivo.</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-icon">⚖️</span>
+          <div class="legend-text">
+            <strong>Senado Federal (Leste/Esq.)</strong>
+            <span>Senador: representa os Estados/DF, revisa leis e sabatina indicados.</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-icon">📜</span>
+          <div class="legend-text">
+            <strong>STF (Sul/Direita)</strong>
+            <span>Ministro do Supremo: guarda a Constituição e julga ações de inconstitucionalidade.</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-icon">📮</span>
+          <div class="legend-text">
+            <strong>Correio Local (Centro-Sul)</strong>
+            <span>Pegadinhas locais! Despache demandas de Prefeitos, Vereadores e Governadores.</span>
+          </div>
+        </div>
+        <div class="legend-item">
+          <span class="legend-icon">☕</span>
+          <div class="legend-text">
+            <strong>Quiosques de Café & Coco</strong>
+            <span>Passe nos quiosques da praça para ganhar +35% de Velocidade Turbo!</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mode-selector">
+        <div class="mode-option active" data-mode="career">
+          <strong>⏱️ Modo Carreira Cidadã (Com Fila & Tempo)</strong>
+          <span>3 minutos de expediente + barra de paciência nas comandas + música dinâmica!</span>
+        </div>
+        <div class="mode-option" data-mode="free">
+          <strong>🌱 Modo Estudo Livre (Sem Pressa)</strong>
+          <span>Explore a Praça dos Três Poderes e aprenda no seu próprio ritmo sem expiração.</span>
+        </div>
+      </div>
+
+      <div class="modal-buttons">
+        <button id="btn-start-game" class="btn-primary">
+          🚀 Começar Expediente!
+        </button>
+        <button id="btn-open-guide-start" class="btn-secondary">
+          📚 Guia Rápido dos Cargos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: GUIA RÁPIDO DOS CARGOS (ENCICLOPÉDIA INTERATIVA)
+       ===================================================================== -->
+  <div id="guide-modal" class="modal-overlay hidden">
+    <div class="glass-modal wide">
+      <div class="guide-header">
+        <div>
+          <div class="hero-badge" style="margin-bottom: 4px;">📖 ENCICLOPÉDIA CIDADÃ</div>
+          <h2 style="font-size: 1.65rem; font-weight: 900;">Guia Rápido dos Poderes e Cargos Políticos</h2>
+        </div>
+        <button id="btn-close-guide" class="btn-secondary">✕ Fechar (G)</button>
+      </div>
+
+      <div id="roles-cards-grid" class="roles-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: FIM DE EXPEDIENTE / RELATÓRIO DE CIDADANIA
+       ===================================================================== -->
+  <div id="gameover-modal" class="modal-overlay hidden">
+    <div class="glass-modal" style="text-align: center;">
+      <div class="hero-badge">🏁 RELATÓRIO DE EXPEDIENTE</div>
+      <h2 id="gameover-rank" class="hero-title" style="font-size: 2.1rem;">Chef Supremo da Democracia ⭐⭐⭐</h2>
+      <p id="gameover-reason" class="hero-subtitle">
+        Fim do Expediente em Brasília! Confira seu desempenho cidadão:
+      </p>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div id="stat-final-score" class="stat-box-value">0</div>
+          <div class="stat-box-label">Pontos de Cidadania</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-final-correct" class="stat-box-value">0</div>
+          <div class="stat-box-label">Comandas Concluídas</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-final-accuracy" class="stat-box-value">100%</div>
+          <div class="stat-box-label">Precisão nos Despachos</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-final-streak" class="stat-box-value">x0</div>
+          <div class="stat-box-label">Maior Combo</div>
+        </div>
+      </div>
+
+      <div class="modal-buttons" style="justify-content: center;">
+        <button id="btn-restart-game" class="btn-primary">
+          🔄 Jogar Novamente
+        </button>
+        <button id="btn-gameover-guide" class="btn-secondary">
+          📚 Revisar Guia dos Cargos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts Modulares do Jogo -->
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="world.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
