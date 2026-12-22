@@ -67,11 +67,11 @@ class BrasiliaWorld {
   }
 
   buildLighting() {
-    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0xfde68a, 0.82);
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0xfde68a, 0.52);
     hemiLight.position.set(0, 65, 0);
     this.scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.18);
+    const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.6);
     dirLight.position.set(32, 56, 34);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 2048;
@@ -86,7 +86,7 @@ class BrasiliaWorld {
     dirLight.shadow.bias = -0.0005;
     this.scene.add(dirLight);
 
-    const fillLight = new THREE.DirectionalLight(0xfef08a, 0.28);
+    const fillLight = new THREE.DirectionalLight(0xfef08a, 0.12);
     fillLight.position.set(-30, 25, -20);
     this.scene.add(fillLight);
   }
